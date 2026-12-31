@@ -88,16 +88,29 @@ const error = (status: number) =>
 
 describe("links list", () => {
   it("shows a plain message and a retry when loading fails", () => {
-    state.links = { error: error(500) };
+    state.links = { error: error(500), mutate: vi.fn() };
     const html = links();
     expect(html).toContain('role="alert"');
-    expect(html).toContain("We couldn't load your links.");
+    expect(html).toContain(
+      "We couldn't load your links. Try again in a moment.",
+    );
     expect(html).toContain("[button:Try again]");
     expect(html).not.toContain("internal server detail");
   });
 
+  it("mentions filters only when a filter or search is active", () => {
+    for (const status of [500, 403]) {
+      state.links = { error: error(status), mutate: vi.fn() };
+      expect(links()).not.toContain("filters");
+
+      state.search = "search=abc";
+      expect(links()).toContain("or clear your filters or search.");
+      state.search = "";
+    }
+  });
+
   it("explains missing access without offering a retry", () => {
-    state.links = { error: error(403) };
+    state.links = { error: error(403), mutate: vi.fn() };
     const html = links();
     expect(html).toContain("You don't have access to these links.");
     expect(html).not.toContain("[button:");
@@ -110,10 +123,19 @@ describe("tags list", () => {
   });
 
   it("shows an error instead of endless placeholders", () => {
-    state.tags = { loading: true, error: error(500) };
+    state.tags = { loading: true, error: error(500), mutate: vi.fn() };
     const html = render(TagsPage);
-    expect(html).toContain("We couldn't load your tags.");
+    expect(html).toContain(
+      "We couldn't load your tags. Try again in a moment.",
+    );
     expect(html).not.toContain("[list]");
+  });
+
+  it("explains missing access without offering a retry", () => {
+    state.tags = { loading: false, error: error(403), mutate: vi.fn() };
+    const html = render(TagsPage);
+    expect(html).toContain("You don't have access to these tags.");
+    expect(html).not.toContain("[button:");
   });
 
   it("says when a search matches nothing", () => {
@@ -139,10 +161,19 @@ describe("folders list", () => {
   });
 
   it("shows an error instead of endless placeholders", () => {
-    state.folders = { loading: false, error: error(500) };
+    state.folders = { loading: false, error: error(500), mutate: vi.fn() };
     const html = render(FoldersPageClient);
-    expect(html).toContain("We couldn't load your folders.");
+    expect(html).toContain(
+      "We couldn't load your folders. Try again in a moment.",
+    );
     expect(html).not.toContain("[placeholder]");
+  });
+
+  it("explains missing access without offering a retry", () => {
+    state.folders = { loading: false, error: error(403), mutate: vi.fn() };
+    const html = render(FoldersPageClient);
+    expect(html).toContain("You don't have access to these folders.");
+    expect(html).not.toContain("[button:");
   });
 
   it("says when a search matches nothing", () => {

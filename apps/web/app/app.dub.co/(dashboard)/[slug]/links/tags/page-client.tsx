@@ -15,7 +15,13 @@ import {
   useRouterStuff,
 } from "@dub/ui";
 import { Tag } from "@dub/ui/icons";
-import { createContext, Dispatch, SetStateAction, useState } from "react";
+import {
+  createContext,
+  Dispatch,
+  SetStateAction,
+  useRef,
+  useState,
+} from "react";
 import { TagCard } from "./tag-card";
 import { TagCardPlaceholder } from "./tag-card-placeholder";
 
@@ -48,12 +54,17 @@ export default function WorkspaceTagsClient() {
 
   const [openMenuTagId, setOpenMenuTagId] = useState<string | null>(null);
 
+  const searchRef = useRef<HTMLDivElement>(null);
+
   const noSearchResults = !!search && !error && tags?.length === 0;
 
   return (
     <div className="grid grid-cols-1 gap-4 pb-10">
       <AddEditTagModal />
-      <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto">
+      <div
+        ref={searchRef}
+        className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto"
+      >
         <SearchBoxPersisted
           loading={loading && !error}
           onChangeDebounced={(t) => {
@@ -66,13 +77,19 @@ export default function WorkspaceTagsClient() {
         />
       </div>
 
-      {error && (
-        <LoadError
-          message="We couldn't load your tags. Check your connection and try again."
-          onRetry={() => mutate()}
-          retrying={isValidating}
-        />
-      )}
+      {error &&
+        (error.status === 403 ? (
+          // Retrying can't fix missing access
+          <LoadError message="You don't have access to these tags. Ask a workspace owner for access." />
+        ) : (
+          <LoadError
+            message="We couldn't load your tags. Try again in a moment."
+            onRetry={mutate}
+            restoreFocus={() =>
+              searchRef.current?.querySelector("input")?.focus()
+            }
+          />
+        ))}
 
       <NoSearchResults
         show={noSearchResults}

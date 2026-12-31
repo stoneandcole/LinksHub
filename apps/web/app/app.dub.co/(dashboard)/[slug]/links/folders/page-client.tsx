@@ -13,6 +13,7 @@ import { NoSearchResults } from "@/ui/shared/no-search-results";
 import { SearchBoxPersisted } from "@/ui/shared/search-box";
 import { PaginationControls, usePagination, useRouterStuff } from "@dub/ui";
 import { useSearchParams } from "next/navigation";
+import { useRef } from "react";
 
 const allLinkFolder: Folder = {
   type: "default",
@@ -36,6 +37,8 @@ export const FoldersPageClient = () => {
     includeParams: ["search", "page"],
   });
 
+  const searchRef = useRef<HTMLDivElement>(null);
+
   const showAllLinkFolder =
     !searchParams.get("search") || folders?.length === 0;
 
@@ -45,7 +48,7 @@ export const FoldersPageClient = () => {
     <div className="grid grid-cols-1 gap-4">
       <div className="grid gap-4">
         <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto">
-          <div className="w-full md:w-56 lg:w-64">
+          <div ref={searchRef} className="w-full md:w-56 lg:w-64">
             <SearchBoxPersisted
               loading={isValidating && !error}
               onChangeDebounced={(t) => {
@@ -59,13 +62,19 @@ export const FoldersPageClient = () => {
           </div>
         </div>
 
-        {error && (
-          <LoadError
-            message="We couldn't load your folders. Check your connection and try again."
-            onRetry={() => mutate()}
-            retrying={isValidating}
-          />
-        )}
+        {error &&
+          (error.status === 403 ? (
+            // Retrying can't fix missing access
+            <LoadError message="You don't have access to these folders. Ask a workspace owner for access." />
+          ) : (
+            <LoadError
+              message="We couldn't load your folders. Try again in a moment."
+              onRetry={mutate}
+              restoreFocus={() =>
+                searchRef.current?.querySelector("input")?.focus()
+              }
+            />
+          ))}
 
         <NoSearchResults
           show={
