@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FoldersPageClient } from "../../app/app.dub.co/(dashboard)/[slug]/links/folders/page-client";
 import TagsPage from "../../app/app.dub.co/(dashboard)/[slug]/links/tags/page-client";
 import LinksContainer from "../../ui/links/links-container";
+import { LoadError } from "../../ui/shared/load-error";
 import { SearchBox } from "../../ui/shared/search-box";
 
 const state = vi.hoisted(() => ({
@@ -201,6 +202,93 @@ describe.each(pages)("$name retry", ({ name, Page, recovered, focused }) => {
     });
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
+  });
+});
+
+describe("links region", () => {
+  const region = () => container.querySelector<HTMLElement>('[role="region"]')!;
+  const render = () =>
+    act(() =>
+      root.render(
+        createElement(LinksContainer, {
+          CreateLinkButton: () => null as any,
+        }),
+      ),
+    );
+  const recover = async () => {
+    let finish: () => void;
+    const mutate = () => new Promise<void>((resolve) => (finish = resolve));
+    state.links = { error: { status: 500 }, mutate };
+    render();
+    const button = container.querySelector("button")!;
+    button.focus();
+    act(() => button.click());
+    state.links = { links: [], mutate };
+    await act(async () => {
+      render();
+      finish();
+    });
+  };
+
+  it("is not focusable in the normal state", () => {
+    state.links = { links: [] };
+    render();
+    expect(region().hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("takes focus, with a ring, until focus leaves it", async () => {
+    await recover();
+    expect(document.activeElement).toBe(region());
+    expect(region().getAttribute("tabindex")).toBe("-1");
+    expect(region().classList).toContain("focus-visible:ring-2");
+
+    act(() => region().blur());
+    expect(region().hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("stops being focusable when clicked", async () => {
+    await recover();
+    act(() => {
+      region().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(region().hasAttribute("tabindex")).toBe(false);
+  });
+});
+
+describe("retry button", () => {
+  const show = (onRetry: () => Promise<unknown>, restoreFocus = vi.fn()) =>
+    act(() =>
+      root.render(
+        createElement(LoadError, { message: "m", onRetry, restoreFocus }),
+      ),
+    );
+
+  it("moves focus only once the replacement content is on the page", async () => {
+    let contentWasThere: boolean | undefined;
+    show(
+      async () => {},
+      vi.fn(() => {
+        contentWasThere = !!container.querySelector("main");
+      }),
+    );
+    container.querySelector("button")!.focus();
+    act(() => root.render(createElement("main")));
+    expect(contentWasThere).toBeUndefined();
+    await Promise.resolve();
+    expect(contentWasThere).toBe(true);
+  });
+
+  it("resets when a retry throws", async () => {
+    const onRetry = vi.fn(async () => {
+      throw new Error("failed");
+    });
+    show(onRetry);
+    const button = container.querySelector("button")!;
+    await act(async () => button.click());
+    expect(button.textContent).toBe("Try again");
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    await act(async () => button.click());
+    expect(onRetry).toHaveBeenCalledTimes(2);
   });
 });
 

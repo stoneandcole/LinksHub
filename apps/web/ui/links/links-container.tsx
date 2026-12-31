@@ -107,13 +107,25 @@ function LinksList({
     "showArchived",
   ].some((param) => searchParams.has(param));
 
+  // Only what the user can clear; not the open folder or the archived toggle
+  const filterHint = ["search", "domain", "tagIds", "userId"].some((param) =>
+    searchParams.has(param),
+  )
+    ? ", or clear your filters or search"
+    : "";
+
   return (
     <LinksListContext.Provider value={{ openMenuLinkId, setOpenMenuLinkId }}>
       <LinkSelectionProvider links={links}>
-        {/* Receives focus after a successful retry */}
+        {/* Focusable only while it holds focus restored after a retry, so that
+            clicking in the list never focuses (and rings) the whole list */}
         <div
           ref={listRef}
-          tabIndex={-1}
+          onBlur={(e) => {
+            if (e.target === e.currentTarget)
+              e.currentTarget.removeAttribute("tabindex");
+          }}
+          onPointerDown={(e) => e.currentTarget.removeAttribute("tabindex")}
           role="region"
           aria-label="Links"
           className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
@@ -122,13 +134,16 @@ function LinksList({
             error.status === 403 ? (
               // Retrying can't fix missing access
               <LoadError
-                message={`You don't have access to these links. Ask a workspace owner for access${isFiltered ? ", or clear your filters or search" : ""}.`}
+                message={`You don't have access to these links. Ask a workspace owner for access${filterHint}.`}
               />
             ) : (
               <LoadError
-                message={`We couldn't load your links. Try again in a moment${isFiltered ? ", or clear your filters or search" : ""}.`}
+                message={`We couldn't load your links. Try again in a moment${filterHint}.`}
                 onRetry={onRetry}
-                restoreFocus={() => listRef.current?.focus()}
+                restoreFocus={() => {
+                  listRef.current?.setAttribute("tabindex", "-1");
+                  listRef.current?.focus();
+                }}
               />
             )
           ) : !links || links.length ? (

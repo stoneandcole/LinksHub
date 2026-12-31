@@ -109,6 +109,19 @@ describe("links list", () => {
     }
   });
 
+  it("does not suggest clearing an open folder or the archived view", () => {
+    for (const search of ["folderId=f", "showArchived=true"]) {
+      state.search = search;
+      state.links = { error: error(500), mutate: vi.fn() };
+      expect(links()).not.toContain("filters");
+    }
+    for (const search of ["domain=d", "tagIds=t", "userId=u"]) {
+      state.search = search;
+      expect(links()).toContain("or clear your filters or search.");
+    }
+    state.search = "";
+  });
+
   it("explains missing access without offering a retry", () => {
     state.links = { error: error(403), mutate: vi.fn() };
     const html = links();

@@ -55,12 +55,10 @@ function RetryButton({ onRetry, restoreFocus }: RetryProps) {
         if (pending.current) return;
         pending.current = true;
         setRetrying(true);
-        try {
-          await onRetry();
-        } finally {
-          pending.current = false;
-          setRetrying(false);
-        }
+        // A failure shows up as the error staying; just reset the button
+        await onRetry().catch(() => {});
+        pending.current = false;
+        setRetrying(false);
       }}
     />
   );

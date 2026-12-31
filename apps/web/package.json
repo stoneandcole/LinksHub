@@ -136,6 +136,7 @@
     "autoprefixer": "^10.4.16",
     "dotenv-flow": "^4.1.0",
     "dotenv-flow-cli": "^1.1.1",
+    "happy-dom": "18.0.1",
     "papaparse": "^5.4.1",
     "postcss": "^8.4.31",
     "postcss-import": "^15.1.0",
