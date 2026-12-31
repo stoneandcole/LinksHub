@@ -386,6 +386,9 @@ importers:
       dotenv-flow-cli:
         specifier: ^1.1.1
         version: 1.1.1
+      happy-dom:
+        specifier: 18.0.1
+        version: 18.0.1
       papaparse:
         specifier: ^5.4.1
         version: 5.4.1
@@ -19154,7 +19157,6 @@ snapshots:
   '@types/node@20.19.27':
     dependencies:
       undici-types: 6.21.0
-    optional: true
 
   '@types/node@22.18.3':
     dependencies:
@@ -19221,8 +19223,7 @@ snapshots:
 
   '@types/webidl-conversions@7.0.1': {}
 
-  '@types/whatwg-mimetype@3.0.2':
-    optional: true
+  '@types/whatwg-mimetype@3.0.2': {}
 
   '@types/whatwg-url@11.0.4':
     dependencies:
@@ -22604,7 +22605,6 @@ snapshots:
       '@types/node': 20.19.27
       '@types/whatwg-mimetype': 3.0.2
       whatwg-mimetype: 3.0.0
-    optional: true
 
   har-schema@2.0.0:
     optional: true
@@ -28406,8 +28406,7 @@ snapshots:
 
   whatwg-mimetype@2.3.0: {}
 
-  whatwg-mimetype@3.0.0:
-    optional: true
+  whatwg-mimetype@3.0.0: {}
 
   whatwg-mimetype@4.0.0:
     optional: true

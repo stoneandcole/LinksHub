@@ -13,12 +13,13 @@ import {
   Dispatch,
   SetStateAction,
   useContext,
+  useRef,
   useState,
   type JSX,
 } from "react";
 import { PageWidthWrapper } from "../layout/page-width-wrapper";
 import { AnimatedEmptyState } from "../shared/animated-empty-state";
-import { Callout } from "../shared/callout";
+import { LoadError } from "../shared/load-error";
 import { LinkCard } from "./link-card";
 import LinkCardPlaceholder from "./link-card-placeholder";
 import { LinkSelectionProvider } from "./link-selection-provider";
@@ -38,7 +39,7 @@ export default function LinksContainer({
 
   const { folderId } = useCurrentFolderId();
 
-  const { links, isValidating, error } = useLinks({
+  const { links, isValidating, error, mutate } = useLinks({
     sortBy,
     showArchived,
     folderId: folderId ?? "",
@@ -59,6 +60,7 @@ export default function LinksContainer({
         count={count}
         loading={isValidating}
         error={error}
+        onRetry={mutate}
         compact={viewMode === "rows"}
       />
     </PageWidthWrapper>
@@ -79,19 +81,22 @@ function LinksList({
   count,
   loading,
   error,
+  onRetry,
   compact,
 }: {
   CreateLinkButton: () => JSX.Element;
   links?: ResponseLink[];
   count?: number;
   loading?: boolean;
-  error?: unknown;
+  error?: { status?: number };
+  onRetry: () => Promise<unknown>;
   compact: boolean;
 }) {
   const searchParams = useSearchParams();
   const { isMegaWorkspace } = useWorkspace();
 
   const [openMenuLinkId, setOpenMenuLinkId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const isFiltered = [
     "folderId",
@@ -102,61 +107,91 @@ function LinksList({
     "showArchived",
   ].some((param) => searchParams.has(param));
 
-  const errorMessage =
-    error instanceof Error ? error.message : "Failed to load links";
+  // Only what the user can clear; not the open folder or the archived toggle
+  const filterHint = ["search", "domain", "tagIds", "userId"].some((param) =>
+    searchParams.has(param),
+  )
+    ? ", or clear your filters or search"
+    : "";
 
   return (
     <LinksListContext.Provider value={{ openMenuLinkId, setOpenMenuLinkId }}>
       <LinkSelectionProvider links={links}>
-        {error ? (
-          <Callout variant="error" size={2}>
-            {errorMessage}
-          </Callout>
-        ) : !links || links.length ? (
-          // Cards
-          <CardList variant={compact ? "compact" : "loose"} loading={loading}>
-            {links?.length
-              ? // Link cards
-                links.map((link) => <LinkCard key={link.id} link={link} />)
-              : // Loading placeholder cards
-                Array.from({ length: 12 }).map((_, idx) => (
-                  <CardList.Card
-                    key={idx}
-                    outerClassName="pointer-events-none"
-                    innerClassName="flex items-center gap-4"
-                  >
-                    <LinkCardPlaceholder />
-                  </CardList.Card>
-                ))}
-          </CardList>
-        ) : (
-          <AnimatedEmptyState
-            title={isFiltered ? "No links found" : "No links yet"}
-            description={
-              isFiltered
-                ? "There are no links that match your filters. Adjust your filters to yield more results."
-                : "Start creating short links for your marketing campaigns, referral programs, and more."
-            }
-            cardContent={
-              <>
-                <Hyperlink className="size-4 text-neutral-700" />
-                <div className="h-2.5 w-24 min-w-0 rounded-sm bg-neutral-200" />
-                <div className="xs:flex hidden grow items-center justify-end gap-1.5 text-neutral-500">
-                  <CursorRays className="size-3.5" />
-                </div>
-              </>
-            }
-            {...(!isFiltered && {
-              addButton: (
-                <div>
-                  <CreateLinkButton />
-                </div>
-              ),
-              learnMoreHref: "https://dub.co/help/article/how-to-create-link",
-              learnMoreClassName: "h-10",
-            })}
-          />
-        )}
+        {/* Focusable only while it holds focus restored after a retry, so that
+            clicking in the list never focuses (and rings) the whole list */}
+        <div
+          ref={listRef}
+          onBlur={(e) => {
+            if (e.target === e.currentTarget)
+              e.currentTarget.removeAttribute("tabindex");
+          }}
+          onPointerDown={(e) => e.currentTarget.removeAttribute("tabindex")}
+          role="region"
+          aria-label="Links"
+          className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+        >
+          {error ? (
+            error.status === 403 ? (
+              // Retrying can't fix missing access
+              <LoadError
+                message={`You don't have access to these links. Ask a workspace owner for access${filterHint}.`}
+              />
+            ) : (
+              <LoadError
+                message={`We couldn't load your links. Try again in a moment${filterHint}.`}
+                onRetry={onRetry}
+                restoreFocus={() => {
+                  listRef.current?.setAttribute("tabindex", "-1");
+                  listRef.current?.focus();
+                }}
+              />
+            )
+          ) : !links || links.length ? (
+            // Cards
+            <CardList variant={compact ? "compact" : "loose"} loading={loading}>
+              {links?.length
+                ? // Link cards
+                  links.map((link) => <LinkCard key={link.id} link={link} />)
+                : // Loading placeholder cards
+                  Array.from({ length: 12 }).map((_, idx) => (
+                    <CardList.Card
+                      key={idx}
+                      outerClassName="pointer-events-none"
+                      innerClassName="flex items-center gap-4"
+                    >
+                      <LinkCardPlaceholder />
+                    </CardList.Card>
+                  ))}
+            </CardList>
+          ) : (
+            <AnimatedEmptyState
+              title={isFiltered ? "No links found" : "No links yet"}
+              description={
+                isFiltered
+                  ? "There are no links that match your filters. Adjust your filters to yield more results."
+                  : "Start creating short links for your marketing campaigns, referral programs, and more."
+              }
+              cardContent={
+                <>
+                  <Hyperlink className="size-4 text-neutral-700" />
+                  <div className="h-2.5 w-24 min-w-0 rounded-sm bg-neutral-200" />
+                  <div className="xs:flex hidden grow items-center justify-end gap-1.5 text-neutral-500">
+                    <CursorRays className="size-3.5" />
+                  </div>
+                </>
+              }
+              {...(!isFiltered && {
+                addButton: (
+                  <div>
+                    <CreateLinkButton />
+                  </div>
+                ),
+                learnMoreHref: "https://dub.co/help/article/how-to-create-link",
+                learnMoreClassName: "h-10",
+              })}
+            />
+          )}
+        </div>
 
         {/* Pagination */}
         {links && (

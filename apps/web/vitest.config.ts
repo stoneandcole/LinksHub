@@ -5,6 +5,8 @@ import { VITEST_TEST_TIMEOUT_MS } from "./lib/constants/misc";
 
 export default defineConfig({
   plugins: [tsconfigPaths()],
+  // Lets tests render .tsx components (tsconfig keeps JSX for Next.js)
+  esbuild: { jsx: "automatic" },
   test: {
     dir: "./tests",
     reporters: ["verbose"],
