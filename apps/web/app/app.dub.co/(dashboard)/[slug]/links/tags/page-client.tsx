@@ -5,6 +5,8 @@ import useTags from "@/lib/swr/use-tags";
 import { TAGS_MAX_PAGE_SIZE } from "@/lib/zod/schemas/tags";
 import { useAddEditTagModal } from "@/ui/modals/add-edit-tag-modal";
 import { AnimatedEmptyState } from "@/ui/shared/animated-empty-state";
+import { LoadError } from "@/ui/shared/load-error";
+import { NoSearchResults } from "@/ui/shared/no-search-results";
 import { SearchBoxPersisted } from "@/ui/shared/search-box";
 import {
   CardList,
@@ -33,7 +35,7 @@ export default function WorkspaceTagsClient() {
   const search = searchParams.get("search");
   const { pagination, setPagination } = usePagination(TAGS_MAX_PAGE_SIZE);
 
-  const { tags, loading } = useTags({
+  const { tags, loading, isValidating, error, mutate } = useTags({
     query: {
       search: search ?? "",
       page: pagination.pageIndex,
@@ -46,12 +48,14 @@ export default function WorkspaceTagsClient() {
 
   const [openMenuTagId, setOpenMenuTagId] = useState<string | null>(null);
 
+  const noSearchResults = !!search && !error && tags?.length === 0;
+
   return (
     <div className="grid grid-cols-1 gap-4 pb-10">
       <AddEditTagModal />
       <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto">
         <SearchBoxPersisted
-          loading={loading}
+          loading={loading && !error}
           onChangeDebounced={(t) => {
             if (t) {
               queryParams({ set: { search: t }, del: "page" });
@@ -62,7 +66,21 @@ export default function WorkspaceTagsClient() {
         />
       </div>
 
-      {!loading && tags?.length === 0 ? (
+      {error && (
+        <LoadError
+          message="We couldn't load your tags. Check your connection and try again."
+          onRetry={() => mutate()}
+          retrying={isValidating}
+        />
+      )}
+
+      <NoSearchResults
+        show={noSearchResults}
+        message="No tags match your search. Try a different name or clear the search."
+      />
+
+      {noSearchResults || (error && !tags) ? null : !loading &&
+        tags?.length === 0 ? (
         <AnimatedEmptyState
           title="No tags found"
           description="Create tags to organize your links"

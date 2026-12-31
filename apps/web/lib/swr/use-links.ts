@@ -19,6 +19,7 @@ export default function useLinks(
     data: links,
     isValidating,
     error,
+    mutate,
   } = useSWR<
     (ExpandedLinkProps & {
       user: UserProps;
@@ -66,5 +67,6 @@ export default function useLinks(
     links,
     isValidating,
     error,
+    mutate,
   };
 }

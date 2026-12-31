@@ -18,7 +18,7 @@ import {
 } from "react";
 import { PageWidthWrapper } from "../layout/page-width-wrapper";
 import { AnimatedEmptyState } from "../shared/animated-empty-state";
-import { Callout } from "../shared/callout";
+import { LoadError } from "../shared/load-error";
 import { LinkCard } from "./link-card";
 import LinkCardPlaceholder from "./link-card-placeholder";
 import { LinkSelectionProvider } from "./link-selection-provider";
@@ -38,7 +38,7 @@ export default function LinksContainer({
 
   const { folderId } = useCurrentFolderId();
 
-  const { links, isValidating, error } = useLinks({
+  const { links, isValidating, error, mutate } = useLinks({
     sortBy,
     showArchived,
     folderId: folderId ?? "",
@@ -59,6 +59,7 @@ export default function LinksContainer({
         count={count}
         loading={isValidating}
         error={error}
+        onRetry={() => mutate()}
         compact={viewMode === "rows"}
       />
     </PageWidthWrapper>
@@ -79,13 +80,15 @@ function LinksList({
   count,
   loading,
   error,
+  onRetry,
   compact,
 }: {
   CreateLinkButton: () => JSX.Element;
   links?: ResponseLink[];
   count?: number;
   loading?: boolean;
-  error?: unknown;
+  error?: { status?: number };
+  onRetry: () => void;
   compact: boolean;
 }) {
   const searchParams = useSearchParams();
@@ -102,16 +105,20 @@ function LinksList({
     "showArchived",
   ].some((param) => searchParams.has(param));
 
-  const errorMessage =
-    error instanceof Error ? error.message : "Failed to load links";
-
   return (
     <LinksListContext.Provider value={{ openMenuLinkId, setOpenMenuLinkId }}>
       <LinkSelectionProvider links={links}>
         {error ? (
-          <Callout variant="error" size={2}>
-            {errorMessage}
-          </Callout>
+          error.status === 403 ? (
+            // Retrying can't fix missing access
+            <LoadError message="You don't have access to these links. Ask a workspace owner for access." />
+          ) : (
+            <LoadError
+              message="We couldn't load your links. Try again, or clear any filters you've applied."
+              onRetry={onRetry}
+              retrying={loading}
+            />
+          )
         ) : !links || links.length ? (
           // Cards
           <CardList variant={compact ? "compact" : "loose"} loading={loading}>

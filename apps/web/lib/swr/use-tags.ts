@@ -18,7 +18,12 @@ export default function useTags({
 } = {}) {
   const { id } = useWorkspace();
 
-  const { data: tags, isValidating } = useSWR<TagProps[]>(
+  const {
+    data: tags,
+    isValidating,
+    error,
+    mutate,
+  } = useSWR<TagProps[]>(
     id &&
       enabled &&
       `/api/tags?${new URLSearchParams({
@@ -36,5 +41,7 @@ export default function useTags({
     tags,
     loading: tags ? false : true,
     isValidating,
+    error,
+    mutate,
   };
 }

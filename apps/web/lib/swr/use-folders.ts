@@ -20,6 +20,8 @@ export default function useFolders({
     data: folders,
     isValidating,
     isLoading,
+    error,
+    mutate,
   } = useSWR<Folder[]>(
     workspaceId
       ? `/api/folders${getQueryString(
@@ -38,5 +40,7 @@ export default function useFolders({
     folders,
     loading: isLoading,
     isValidating,
+    error,
+    mutate,
   };
 }

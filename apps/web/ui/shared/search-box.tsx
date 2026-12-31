@@ -95,6 +95,8 @@ export const SearchBox = forwardRef(
         />
         {showClearButton && value.length > 0 && (
           <button
+            type="button"
+            aria-label="Clear search"
             onClick={() => {
               // Or a pending keystroke lands after this and restores the term.
               debounced.cancel();
